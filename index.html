@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel – Perdido sem GPS</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0f2a1d;color:#f1f5e9;display:flex;gap:22px;padding:22px;min-height:100vh}
+.box{background:#173a28;border-radius:18px;padding:22px}.side{width:340px;flex:none;text-align:center}.main{flex:1;min-width:0}
+h1{margin:0 0 8px;font-size:26px}#qr{background:#fff;padding:14px;border-radius:12px;display:inline-block;margin:10px 0}
+small{color:#9fd8b0;word-break:break-all}.badge{margin:14px 0 6px;padding:10px;border-radius:10px;background:#244f38;font-weight:700;font-size:18px}
+button{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:18px;font-weight:700;margin-top:10px;cursor:pointer;color:#fff;background:#2b8a57}
+button.red{background:#b3402f}button.gray{background:#2b5a40;font-size:14px;font-weight:400}button:disabled{opacity:.4;cursor:default}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}#timer{font-size:30px;font-weight:700;color:#f5b942}
+.av{border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;flex:none;border:3px solid #f5b942}.av img{width:100%;height:100%;object-fit:cover}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.card{background:#244f38;border-radius:16px;padding:14px;text-align:center;animation:pop .4s}.card .av{margin:0 auto 8px}.card b{font-size:18px}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.row{display:grid;grid-template-columns:54px 76px minmax(120px,1.1fr) minmax(140px,1.4fr) 110px 70px 90px;gap:14px;align-items:center;background:#244f38;border-radius:14px;padding:10px 14px;margin-bottom:10px}
+.row.first{background:#3a5f2c;box-shadow:0 0 0 2px #f5b942}.medal{font-size:36px;text-align:center}.nm{font-size:22px;font-weight:700}.st{color:#9fd8b0;font-size:14px}
+.bar{background:#0f2a1d;border-radius:8px;height:16px;overflow:hidden}.bar i{display:block;height:100%;background:#f5b942;transition:width .6s}
+.pts{font-size:28px;font-weight:700;color:#f5b942;text-align:right}.mini{text-align:center;color:#9fd8b0}.mini b{display:block;color:#fff;font-size:18px}
+.warn{background:#5a2b2b;padding:10px;border-radius:8px;margin-top:12px;font-size:14px}.hid{display:none}.empty{color:#9fd8b0;font-size:22px;padding:40px;text-align:center}
+@media(max-width:900px){body{flex-direction:column}.side{width:auto}.row{grid-template-columns:40px 56px 1fr 80px}.row>:nth-child(n+5),.row>:nth-child(4){display:none}}
+</style></head><body>
+<div class="box side"><h1>🧭 Perdido sem GPS</h1><div id="qr"></div>
+<div>Aponte a câmera do celular para o QR Code</div><small id="url"></small>
+<div id="badge" class="badge"></div>
+<button id="bStart" onclick="iniciar()">▶ INICIAR JOGO</button>
+<button id="bStop" class="red" onclick="parar()">⏹ Encerrar atividade</button>
+<button id="bReset" class="gray" onclick="nova()">↺ Nova rodada (limpa tudo)</button>
+<div id="aviso" class="warn hid">Firebase não configurado: edite o arquivo <b>config.js</b>.</div></div>
+<div class="box main"><div class="top"><h1 id="titulo"></h1><div id="timer"></div></div><div id="conteudo"></div></div>
+<script src="config.js"></script>
+<script>
+const $=x=>document.getElementById(x);
+const url=location.href.replace(/[^/]*$/,'')+'jogo.html';$('url').textContent=url;
+new QRCode($('qr'),{text:url,width:240,height:240});
+let estado='espera',inicio=0,off=0,dados={};
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function avatar(p,sz){const d=el('div','av');d.style.cssText='width:'+sz+'px;height:'+sz+'px;background:'+(p.cor||'#444')+';font-size:'+sz*.55+'px';
+ if(p.foto){const im=new Image();im.src=p.foto;d.append(im)}else d.textContent=p.emoji||'🙂';return d}
+function render(){
+ const ent=ALUNOS.filter(p=>dados[p.id]&&dados[p.id].entrou),box=$('conteudo');box.innerHTML='';
+ $('badge').textContent={espera:'⏳ Sala de espera',jogando:'🎮 Jogo em andamento',encerrado:'🏁 Atividade encerrada'}[estado]||estado;
+ $('bStart').style.display=estado==='espera'?'block':'none';$('bStart').disabled=!ent.length;$('bStop').style.display=estado==='jogando'?'block':'none';
+ if(estado==='espera'){
+  $('titulo').textContent='Sala de espera — '+ent.length+' de '+ALUNOS.length+' na sala';
+  if(!ent.length)box.append(el('div','empty','Aguardando os alunos lerem o QR Code…'));
+  const g=el('div');g.id='grid';ent.forEach(p=>{const c=el('div','card');c.append(avatar(p,110),el('b','',p.nome));g.append(c)});box.append(g);return}
+ $('titulo').textContent='Colocação';
+ const L=ent.map(p=>Object.assign({p,pontos:0,fase:0,erros:0,status:''},dados[p.id])).sort((a,b)=>(b.pontos-a.pontos)||(b.fase-a.fase)||((a.tempo||9e9)-(b.tempo||9e9))||(a.erros-b.erros));
+ L.forEach((a,i)=>{const r=el('div','row'+(i==0&&a.pontos>0?' first':''));
+  r.append(el('div','medal',a.pontos>0&&i<3?['🥇','🥈','🥉'][i]:(i+1)+'º'),avatar(a.p,64));
+  const n=el('div');n.append(el('div','nm',a.p.nome),el('div','st',a.status||''));r.append(n);
+  const b=el('div','bar');b.innerHTML='<i style="width:'+(100*(a.fase||0)/TOTAL_FASES)+'%"></i>';r.append(b,el('div','pts',a.pontos+' pts'));
+  const e=el('div','mini','erros');e.prepend(el('b','',a.erros||0));const t=el('div','mini','tempo');t.prepend(el('b','',a.tempo?Math.floor(a.tempo/60)+'m'+String(a.tempo%60).padStart(2,'0')+'s':'—'));r.append(e,t);box.append(r)})}
+function tick(){const t=$('timer');if(estado==='jogando'&&inicio){const s=Math.max(0,Math.floor((Date.now()+off-inicio)/1000));t.textContent='⏱ '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}else t.textContent=''}
+setInterval(tick,1000);
+function iniciar(){if(db)db.ref('sala').set({estado:'jogando',inicio:firebase.database.ServerValue.TIMESTAMP})}
+function parar(){if(db&&confirm('Encerrar a atividade para todos os alunos?'))db.ref('sala/estado').set('encerrado')}
+function nova(){if(db&&confirm('Apagar todos os resultados e voltar para a sala de espera?'))db.ref('alunos').remove().then(()=>db.ref('sala').set({estado:'espera'}))}
+if(!FB_OK){$('aviso').classList.remove('hid');$('bStart').disabled=true;render()}
+else{db.ref('.info/serverTimeOffset').on('value',s=>off=s.val()||0);
+ db.ref('sala').on('value',s=>{const v=s.val()||{};estado=v.estado||'espera';inicio=v.inicio||0;render();tick()});
+ db.ref('alunos').on('value',s=>{dados=s.val()||{};render()})}
+</script></body></html>
