@@ -25,7 +25,7 @@ button.red{background:#b3402f}button.gray{background:#2b5a40;font-size:14px;font
 </style></head><body>
 <div class="box side"><h1>🧭 Perdido sem GPS</h1><div id="qr"></div>
 <div>Aponte a câmera do celular para o QR Code</div><small id="url"></small>
-<div id="badge" class="badge"></div>
+<div id="badge" class="badge"></div><div id="cx" style="font-size:14px;margin-bottom:4px"></div>
 <button id="bStart" onclick="iniciar()">▶ INICIAR JOGO</button>
 <button id="bStop" class="red" onclick="parar()">⏹ Encerrar atividade</button>
 <button id="bReset" class="gray" onclick="nova()">↺ Nova rodada (limpa tudo)</button>
@@ -60,8 +60,10 @@ setInterval(tick,1000);
 function iniciar(){if(db)db.ref('sala').set({estado:'jogando',inicio:firebase.database.ServerValue.TIMESTAMP})}
 function parar(){if(db&&confirm('Encerrar a atividade para todos os alunos?'))db.ref('sala/estado').set('encerrado')}
 function nova(){if(db&&confirm('Apagar todos os resultados e voltar para a sala de espera?'))db.ref('alunos').remove().then(()=>db.ref('sala').set({estado:'espera'}))}
-if(!FB_OK){$('aviso').classList.remove('hid');$('bStart').disabled=true;render()}
-else{db.ref('.info/serverTimeOffset').on('value',s=>off=s.val()||0);
- db.ref('sala').on('value',s=>{const v=s.val()||{};estado=v.estado||'espera';inicio=v.inicio||0;render();tick()});
- db.ref('alunos').on('value',s=>{dados=s.val()||{};render()})}
+if(!FB_OK){$('aviso').classList.remove('hid');$('cx').textContent='⚠️ Firebase não configurado';$('bStart').disabled=true;render()}
+else{db.ref('.info/connected').on('value',s=>$('cx').textContent=s.val()?'🟢 Firebase conectado':'🔴 Sem conexão com o Firebase');
+ const er=e=>{$('aviso').textContent='Erro do Firebase: '+e.message+' — confira as regras do Realtime Database (modo de teste) e as credenciais em config.js.';$('aviso').classList.remove('hid')};
+ db.ref('.info/serverTimeOffset').on('value',s=>off=s.val()||0);
+ db.ref('sala').on('value',s=>{const v=s.val()||{};estado=v.estado||'espera';inicio=v.inicio||0;render();tick()},er);
+ db.ref('alunos').on('value',s=>{dados=s.val()||{};render()},er)}
 </script></body></html>

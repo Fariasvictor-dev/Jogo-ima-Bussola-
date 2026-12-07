@@ -32,7 +32,7 @@ canvas{width:100%;border-radius:12px;display:block;touch-action:none}
 <div id="mapv"><div id="mcap"><span>🧭 Trilha da floresta</span></div><canvas id="mapc"></canvas></div>
 
 <div id="login" class="card"><h2>🧭 Perdido sem GPS</h2><p>Você se perdeu numa trilha sem sinal de internet. Por sorte, encontrou o <b>Professor</b>, e juntos vão voltar à escola usando a Física!<br><b>Escolha o seu personagem:</b></p>
-<div id="grid"></div><button id="go" disabled onclick="start()">Entrar na sala</button></div>
+<div id="grid"></div><button id="go" disabled onclick="start()">Entrar na sala</button><small id="cx" style="display:block;margin-top:8px;color:#9fd8b0"></small></div>
 <div id="lobby" class="card hid"><div style="display:flex;gap:12px;align-items:center"><span id="lbav" class="av"></span><div><b id="lbnm"></b> está na sala! 🎉<br>Aguarde o professor iniciar a missão…</div></div></div>
 
 <div id="dlg" class="card hid"><div id="dbub" class="bub p"><span id="dav" class="av"></span><div><b id="dnm"></b><div id="dtx"></div></div></div><button id="dnext">Continuar ▸</button></div>
@@ -285,15 +285,20 @@ const PI='<img class="pi" src="professor.jpg" alt="Professor">';let perfil=null;
 ALUNOS.forEach(a=>{const b=document.createElement('button');b.className='pf';b.innerHTML='<i style="background:'+a.cor+'">'+(a.foto?'<img src="'+a.foto+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover" alt="">':a.emoji)+'</i><span></span>';b.lastChild.textContent=a.nome;
  b.onclick=()=>{perfil=a;[...$('grid').children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel');$('go').disabled=false;if(MAP)MAP.setStu(a)};$('grid').append(b)});
 let estado='espera',started=false,joined=false,finished=false,ended=false;
-function start(){if(!perfil)return;nome=perfil.nome;id=perfil.id;if(!db)return begin();
- db.ref('alunos/'+id).once('value').then(v=>{const o=v.val();if(o&&o.entrou&&!confirm('Este personagem já está na sala (ou já jogou). Entrar de novo reinicia o progresso dele. Continuar?'))return;
-  db.ref('alunos/'+id).set({nome,emoji:perfil.emoji,entrou:true,pontos:0,fase:0,erros:0,status:'Na sala, aguardando'});
-  joined=true;$('login').classList.add('hid');$('lobby').classList.remove('hid');$('lbav').innerHTML=SI(1);$('lbnm').textContent=nome.split(' ')[0];
-  if(estado==='jogando')begin()})}
+function start(){if(!perfil)return;nome=perfil.nome;id=perfil.id;
+ if(!db){if(/[?&]solo/.test(location.search))return begin();return alert('O Firebase ainda não foi configurado no config.js, por isso este celular não consegue entrar na sala do professor.')}
+ const bt=$('go'),reset=()=>{bt.disabled=false;bt.textContent='Entrar na sala'};bt.disabled=true;bt.textContent='Entrando…';
+ const tm=setTimeout(()=>{reset();alert('Sem conexão com o servidor. Verifique a internet e as credenciais do Firebase no config.js.')},12000);
+ db.ref('alunos/'+id).once('value').then(v=>{const o=v.val();
+  if(o&&o.entrou&&!confirm('Este personagem já está na sala (ou já jogou). Entrar de novo reinicia o progresso dele. Continuar?')){clearTimeout(tm);reset();return}
+  return db.ref('alunos/'+id).set({nome,emoji:perfil.emoji,entrou:true,pontos:0,fase:0,erros:0,status:'Na sala, aguardando'}).then(()=>{clearTimeout(tm);reset();
+   joined=true;$('login').classList.add('hid');$('lobby').classList.remove('hid');$('lbav').innerHTML=SI(1);$('lbnm').textContent=nome.split(' ')[0];
+   if(estado==='jogando')begin()})}).catch(e=>{clearTimeout(tm);reset();alert('Não foi possível entrar na sala: '+e.message)})}
 function begin(){if(started)return;started=true;t0=Date.now();$('lobby').classList.add('hid');$('login').classList.add('hid');show()}
 function encerrar(){if(finished||ended)return;ended=true;finished=true;['dlg','stage','lobby'].forEach(x=>$(x).classList.add('hid'));showMap(false);$('end').classList.remove('hid');
  $('end').querySelector('h2').textContent='⏹ Atividade encerrada';$('sc').textContent=pts+' / '+F.length*100+' pontos';$('tm').textContent='O professor encerrou a atividade.';
  if(db&&id)db.ref('alunos/'+id).update({status:'Atividade encerrada',pontos:pts})}
+if(!db)$('cx').textContent='⚠️ Firebase não configurado (config.js)';else db.ref('.info/connected').on('value',s=>$('cx').textContent=s.val()?'🟢 Conectado ao professor':'🔴 Sem conexão com o servidor');
 if(db){db.ref('sala/estado').on('value',s=>{estado=s.val()||'espera';
   if(estado==='jogando'&&joined)begin();else if(estado==='encerrado'&&joined)encerrar();else if(estado==='espera'&&(started||finished))location.reload()});
  db.ref('alunos').on('value',s=>{const v=s.val()||{};[...$('grid').children].forEach((b,k)=>b.classList.toggle('taken',!!(v[ALUNOS[k].id]&&v[ALUNOS[k].id].entrou)))})}
