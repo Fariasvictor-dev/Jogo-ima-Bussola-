@@ -1,10 +1,13 @@
 // Cole aqui as credenciais do seu projeto Firebase (Realtime Database).
-// Enquanto estiver "SUA_API_KEY", o jogo funciona, mas sem enviar resultados ao painel.
+// (Projeto Firebase: jogo-bussola)
 const firebaseConfig = {
-  apiKey: "SUA_API_KEY",
-  authDomain: "SEU_PROJETO.firebaseapp.com",
-  databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
-  projectId: "SEU_PROJETO"
+  apiKey: "AIzaSyAPcrJBvKXPUeAg4nAntR2cqmAMbmiIMT0",
+  authDomain: "jogo-bussola.firebaseapp.com",
+  databaseURL: "https://jogo-bussola-default-rtdb.firebaseio.com",
+  projectId: "jogo-bussola",
+  storageBucket: "jogo-bussola.firebasestorage.app",
+  messagingSenderId: "919610335832",
+  appId: "1:919610335832:web:d2bd29b7b5b1bb45f2602d"
 };
 const FB_OK = firebaseConfig.apiKey !== "SUA_API_KEY";
 let db = null;
